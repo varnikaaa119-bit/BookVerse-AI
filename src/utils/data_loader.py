@@ -67,13 +67,6 @@ def find_dataset():
     # 3. Dataset in project root
     candidates.append(ROOT / "books.csv")
 
-    # 4. Original Downloads dataset
-    candidates.append(
-        Path(
-            r"C:\Users\Acer\Documents\Downloads\archive\books.csv"
-        )
-    )
-
     checked_paths = []
 
     for path in candidates:
