@@ -1,195 +1,131 @@
-# ==========================================================
-# BOOKVERSE AI - CONTENT-BASED BOOK RECOMMENDER
-# ==========================================================
-
-import re
-import numpy as np
 import pandas as pd
+import pytest
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+from src.models.recommender import BookRecommender
+from src.utils.data_loader import validate_dataset
 
 
-class BookRecommender:
-    def __init__(self):
-        self.books = None
-        self.tfidf = None
-        self.tfidf_matrix = None
-
-    @staticmethod
-    def clean_text(value):
-        if pd.isna(value):
-            return ""
-        value = str(value).lower()
-        value = re.sub(r"[^a-z0-9\s]", " ", value)
-        return re.sub(r"\s+", " ", value).strip()
-
-    def prepare_data(self, df):
-        df = df.copy()
-
-        df.columns = (
-            df.columns.astype(str)
-            .str.lower()
-            .str.strip()
-            .str.replace(r"[^a-z0-9]+", "_", regex=True)
-            .str.strip("_")
-        )
-
-        aliases = {
-            "book_title": "title",
-            "book_name": "title",
-            "name": "title",
-            "author": "authors",
-            "book_author": "authors",
-            "genre": "categories",
-            "genres": "categories",
-            "category": "categories",
-            "summary": "description",
-            "rating": "average_rating",
-            "ratings": "average_rating",
-            "num_ratings": "ratings_count",
-            "ratingscount": "ratings_count",
-            "image_url": "thumbnail",
-            "cover": "thumbnail",
-            "isbn_10": "isbn",
-            "isbn10": "isbn",
-            "isbn_13": "isbn13",
+@pytest.fixture
+def sample_books():
+    return pd.DataFrame(
+        {
+            "title": [
+                "The Hobbit",
+                "The Fellowship of the Ring",
+                "The Two Towers",
+                "A Brief History of Time",
+                "The Hobbit",  # duplicate title/author should be removed
+            ],
+            "authors": [
+                "J. R. R. Tolkien",
+                "J. R. R. Tolkien",
+                "J. R. R. Tolkien",
+                "Stephen Hawking",
+                "J. R. R. Tolkien",
+            ],
+            "average_rating": [4.8, 4.7, 4.6, 4.2, 4.8],
+            "ratings_count": [1000, 900, 800, 700, 1000],
+            "description": [
+                "A fantasy adventure about a hobbit and a dragon",
+                "A fantasy quest to destroy a powerful ring",
+                "A fantasy journey through Middle-earth",
+                "An introduction to cosmology and the universe",
+                "A fantasy adventure about a hobbit and a dragon",
+            ],
         }
+    )
 
-        for old, new in aliases.items():
-            if old in df.columns and new not in df.columns:
-                df.rename(columns={old: new}, inplace=True)
 
-        if "title" not in df.columns:
-            raise ValueError("Dataset must contain a title column.")
+def build_model(sample_books):
+    model = BookRecommender()
+    model.prepare_data(sample_books)
+    model.fit()
+    return model
 
-        # Keep book identifiers and metadata. ISBN is required for cover lookup.
-        text_columns = [
-            "title", "authors", "categories", "description",
-            "thumbnail", "isbn", "isbn13", "publisher",
-            "publication_date", "language_code",
-        ]
-        numeric_columns = [
-            "average_rating", "ratings_count", "num_pages",
-            "text_reviews_count",
-        ]
 
-        for col in text_columns:
-            if col not in df.columns:
-                df[col] = ""
-            df[col] = df[col].fillna("").astype(str).str.strip()
+def test_prepare_data_normalizes_columns_and_removes_duplicates(sample_books):
+    model = BookRecommender()
+    books = model.prepare_data(sample_books)
 
-        for col in numeric_columns:
-            if col not in df.columns:
-                df[col] = 0
-            df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
+    assert "combined_features" in books.columns
+    assert len(books) == 4
+    assert books["title"].notna().all()
+    assert books["average_rating"].between(0, 5).all()
+    assert books["weighted_rating"].between(0, 5).all()
 
-        df["average_rating"] = df["average_rating"].clip(0, 5)
-        df["ratings_count"] = df["ratings_count"].clip(lower=0)
 
-        df = df[df["title"].str.strip() != ""].copy()
-        df = df.drop_duplicates(subset=["title", "authors"]).reset_index(drop=True)
+def test_prepare_data_accepts_book_title_alias():
+    data = pd.DataFrame(
+        {
+            "Book Title": ["First Story", "Second Story"],
+            "Author": ["Writer One", "Writer Two"],
+            "Rating": [4.0, 4.5],
+        }
+    )
 
-        if len(df) < 2:
-            raise ValueError("At least two valid books are required.")
+    model = BookRecommender()
+    books = model.prepare_data(data)
 
-        df["combined_features"] = (
-            "title " + df["title"].map(self.clean_text)
-            + " author " + df["authors"].map(self.clean_text)
-            + " genre " + df["categories"].map(self.clean_text)
-            + " description " + df["description"].map(self.clean_text)
-        )
+    assert books["title"].tolist() == ["First Story", "Second Story"]
+    assert "authors" in books.columns
 
-        global_average = (
-            df.loc[df["average_rating"] > 0, "average_rating"].mean()
-        )
-        if pd.isna(global_average):
-            global_average = 0.0
 
-        threshold = df["ratings_count"].quantile(0.70)
+def test_prepare_data_requires_title_column():
+    model = BookRecommender()
 
-        if threshold <= 0:
-            df["weighted_rating"] = df["average_rating"]
-        else:
-            denominator = df["ratings_count"] + threshold
-            df["weighted_rating"] = (
-                (df["ratings_count"] / denominator) * df["average_rating"]
-                + (threshold / denominator) * global_average
-            )
+    with pytest.raises(ValueError, match="title column"):
+        model.prepare_data(pd.DataFrame({"author": ["Unknown"]}))
 
-        self.books = df
-        return self.books
 
-    def fit(self):
-        if self.books is None:
-            raise ValueError("Call prepare_data() before fit().")
+def test_recommend_returns_similar_books_without_selected_title(sample_books):
+    model = build_model(sample_books)
 
-        self.tfidf = TfidfVectorizer(
-            stop_words="english",
-            max_features=20000,
-            ngram_range=(1, 2),
-            sublinear_tf=True,
-        )
-        self.tfidf_matrix = self.tfidf.fit_transform(
-            self.books["combined_features"]
-        )
-        return self
+    recommendations = model.recommend("The Hobbit", number=3)
 
-    def recommend(self, title, number=10, min_rating=0):
-        if self.books is None or self.tfidf_matrix is None:
-            raise ValueError("The recommender model has not been trained.")
+    assert not recommendations.empty
+    assert "The Hobbit" not in recommendations["title"].tolist()
+    assert recommendations["final_score"].is_monotonic_decreasing
+    assert len(recommendations) <= 3
 
-        title = str(title).strip()
-        matches = self.books[
-            self.books["title"].str.casefold() == title.casefold()
-        ]
-        if matches.empty:
-            return pd.DataFrame(columns=self.books.columns)
 
-        selected_index = matches.index[0]
-        similarity = cosine_similarity(
-            self.tfidf_matrix[selected_index], self.tfidf_matrix
-        ).flatten()
+def test_recommend_unknown_title_returns_empty_dataframe(sample_books):
+    model = build_model(sample_books)
 
-        result = self.books.copy()
-        result["similarity"] = similarity
-        result = result.drop(index=selected_index)
-        result = result[result["average_rating"] >= float(min_rating)].copy()
+    recommendations = model.recommend("A title that is not in the catalogue")
 
-        result["rating_score"] = (
-            result["weighted_rating"] / 5
-        ).clip(0, 1)
+    assert recommendations.empty
 
-        result["final_score"] = (
-            0.80 * result["similarity"] + 0.20 * result["rating_score"]
-        ).clip(0, 1)
 
-        return (
-            result.sort_values("final_score", ascending=False)
-            .head(int(number))
-            .reset_index(drop=True)
-        )
+def test_recommend_respects_minimum_rating(sample_books):
+    model = build_model(sample_books)
 
-    def popular_books(self, number=12):
-        if self.books is None:
-            raise ValueError("Prepare data before requesting popular books.")
-        return (
-            self.books.sort_values("weighted_rating", ascending=False)
-            .head(int(number))
-            .reset_index(drop=True)
-        )
+    recommendations = model.recommend(
+        "The Hobbit",
+        number=10,
+        min_rating=4.7,
+    )
 
-    def search_books(self, query):
-        if self.books is None:
-            return pd.DataFrame()
+    assert (recommendations["average_rating"] >= 4.7).all()
 
-        query = str(query).strip().casefold()
-        if not query:
-            return self.books.head(0).copy()
 
-        mask = (
-            self.books["title"].str.casefold().str.contains(query, regex=False)
-            | self.books["authors"].str.casefold().str.contains(query, regex=False)
-            | self.books["categories"].str.casefold().str.contains(query, regex=False)
-        )
-        return self.books.loc[mask].head(30).reset_index(drop=True)
+def test_search_books_is_case_insensitive(sample_books):
+    model = BookRecommender()
+    model.prepare_data(sample_books)
+
+    results = model.search_books("TOLKIEN")
+
+    assert not results.empty
+    assert results["authors"].str.contains("Tolkien").all()
+
+
+def test_validate_dataset_checks_for_title_column(tmp_path):
+    valid_csv = tmp_path / "valid_books.csv"
+    invalid_csv = tmp_path / "not_books.csv"
+
+    pd.DataFrame({"title": ["Book One"], "authors": ["Author One"]}).to_csv(
+        valid_csv, index=False
+    )
+    pd.DataFrame({"product": ["Item One"]}).to_csv(invalid_csv, index=False)
+
+    assert validate_dataset(valid_csv) is True
+    assert validate_dataset(invalid_csv) is False
