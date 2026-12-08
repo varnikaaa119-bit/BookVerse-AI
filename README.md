@@ -23,17 +23,17 @@ BookVerse AI is a Streamlit application that helps readers discover books, explo
 
 ## How the recommendation model works
 
-1. The data loader locates and validates \`data/books.csv\`.
+1. The data loader locates and validates `data/books.csv`.
 2. The recommender normalizes column names, cleans values, removes rows without titles and removes duplicate title/author pairs.
 3. Available title, author, category, description, publisher, language and publication-year fields are combined into a text document.
-4. \`TfidfVectorizer\` converts the documents into sparse numerical feature vectors.
+4. `TfidfVectorizer` converts the documents into sparse numerical feature vectors.
 5. Cosine similarity compares the selected book with the rest of the catalogue.
 6. A Bayesian-style weighted rating balances each book's average rating against the catalogue average and its rating count.
 7. The final ranking score is:
 
-   \`\`\`text
+   ```text
    final_score = 0.80 * similarity + 0.20 * rating_score
-   \`\`\`
+   ```
 
 The recommendation cards display **Content Match** (cosine similarity). The final ordering also considers weighted rating, so Content Match and final ranking score are not the same metric.
 
@@ -65,7 +65,7 @@ Collaborative filtering, user accounts, personal reading histories and feedback-
 
 ## Project structure
 
-\`\`\`text
+```text
 BookVerse-AI/
 ├── .github/
 │   └── workflows/
@@ -85,55 +85,55 @@ BookVerse-AI/
 ├── .gitignore
 ├── requirements.txt
 └── README.md
-\`\`\`
+```
 
 ## Run locally
 
 ### 1. Clone the repository
 
-\`\`\`bash
+```bash
 git clone https://github.com/varnikaaa119-bit/BookVerse-AI.git
 cd BookVerse-AI
-\`\`\`
+```
 
 ### 2. Create and activate a virtual environment
 
 **Windows PowerShell**
 
-\`\`\`powershell
+```powershell
 python -m venv venv
 .\\venv\\Scripts\\Activate.ps1
-\`\`\`
+```
 
 **macOS / Linux**
 
-\`\`\`bash
+```bash
 python3 -m venv venv
 source venv/bin/activate
-\`\`\`
+```
 
 ### 3. Install dependencies
 
-\`\`\`bash
+```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-\`\`\`
+```
 
 ### 4. Launch the application
 
-\`\`\`bash
+```bash
 streamlit run src/app.py
-\`\`\`
+```
 
-Streamlit prints a local URL, usually \`http://localhost:8501\`.
+Streamlit prints a local URL, usually `http://localhost:8501`.
 
 ## Run tests
 
-\`\`\`bash
+```bash
 python -m pytest -q
-\`\`\`
+```
 
-The GitHub Actions workflow runs the same test command on pushes to the audit branch and on pull requests targeting \`main\`.
+The GitHub Actions workflow runs the same test command on pushes to the audit branch and on pull requests targeting `main`.
 
 ## Deployment
 
@@ -141,9 +141,9 @@ The existing public deployment is hosted on Streamlit Community Cloud:
 
 **[https://my-bookverse-ai.streamlit.app/](https://my-bookverse-ai.streamlit.app/)**
 
-The configured app entry point is \`src/app.py\`, and dependencies are installed from \`requirements.txt\`. The dataset is committed at \`data/books.csv\`, so deployment does not depend on a local Windows path.
+The configured app entry point is `src/app.py`, and dependencies are installed from `requirements.txt`. The dataset is committed at `data/books.csv`, so deployment does not depend on a local Windows path.
 
-Changes on \`audit/cleanup-2026-12-08\` do not change the production app when Streamlit Cloud is connected to \`main\`. Review and merge the pull request only after tests and deployment checks pass and the project owner approves.
+Changes on `audit/cleanup-2026-12-08` do not change the production app when Streamlit Cloud is connected to `main`. Review and merge the pull request only after tests and deployment checks pass and the project owner approves.
 
 If the deployed app does not reflect a merged change, inspect the app's deployment logs and reboot it from Streamlit Community Cloud.
 
