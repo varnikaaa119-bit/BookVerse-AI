@@ -14,7 +14,7 @@ BookVerse AI is an interactive book discovery application built with Python, Str
 - **Book discovery** through title, author and category search.
 - **Popular reads** ranked using weighted ratings.
 - **Interactive analytics** for rating distribution and author catalogue counts.
-- **Book cover retrieval** through Google Books and Open Library, with a generated fallback cover when an image is unavailable.
+- **Book cover retrieval** through Google Books and Open Library, with a generated fallback cover when an image is unavailable. The fallback is generated in memory by the application; no placeholder image asset is required.
 - **Responsive Streamlit interface** with a custom dark theme and interactive book cards.
 
 > **Dataset note:** The committed CSV currently includes book titles, authors, average ratings, rating counts and ISBN identifiers. It does not currently provide populated genre/category or description fields, so those optional features are supported by the application but may not contribute to recommendations until such metadata is added.
@@ -51,7 +51,6 @@ The model is initialized when the Streamlit app starts and cached for the active
 ```text
 BookVerse-AI/
 ├── assets/
-│   ├── images/
 │   └── style.css
 ├── data/
 │   └── books.csv
