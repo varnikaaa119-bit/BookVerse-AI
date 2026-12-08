@@ -1,5 +1,7 @@
 # BookVerse AI
 
+[![BookVerse checks](https://github.com/varnikaaa119-bit/BookVerse-AI/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/varnikaaa119-bit/BookVerse-AI/actions/workflows/tests.yml)
+
 **Discover your next chapter with machine-learning-powered book recommendations.**
 
 BookVerse AI is a Streamlit application that helps readers discover books, explore a catalogue, view popular titles and understand recommendation signals. It uses a content-based TF-IDF model with a weighted-rating ranking component.
