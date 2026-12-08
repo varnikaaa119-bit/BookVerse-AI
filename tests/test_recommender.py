@@ -129,3 +129,67 @@ def test_validate_dataset_checks_for_title_column(tmp_path):
 
     assert validate_dataset(valid_csv) is True
     assert validate_dataset(invalid_csv) is False
+
+
+def test_prepare_data_uses_available_catalogue_metadata():
+    data = pd.DataFrame(
+        {
+            "title": ["First Story", "Second Story"],
+            "author": ["Writer One", "Writer Two"],
+            "publisher": ["North Press", "South Press"],
+            "language_code": ["eng", "en-US"],
+            "publication_date": ["2001-04-02", "2010-09-12"],
+        }
+    )
+    model = BookRecommender()
+    books = model.prepare_data(data)
+
+    assert books["published_year"].tolist() == ["2001", "2010"]
+    assert "north press" in books.loc[0, "combined_features"]
+    assert "eng" in books.loc[0, "combined_features"]
+
+
+def test_recommend_rejects_invalid_limits(sample_books):
+    model = build_model(sample_books)
+
+    with pytest.raises(ValueError, match="positive integer"):
+        model.recommend("The Hobbit", number=0)
+
+    with pytest.raises(ValueError, match="between 0 and 5"):
+        model.recommend("The Hobbit", min_rating=6)
+
+
+def test_recommend_requires_fitted_model(sample_books):
+    model = BookRecommender()
+    model.prepare_data(sample_books)
+
+    with pytest.raises(ValueError, match="fit the model"):
+        model.recommend("The Hobbit")
+
+
+def test_search_books_includes_publisher(sample_books):
+    sample_books["publisher"] = [
+        "North Press", "South Press", "North Press", "Science House", "North Press"
+    ]
+    model = build_model(sample_books)
+
+    results = model.search_books("science house")
+
+    assert results["title"].tolist() == ["A Brief History of Time"]
+
+
+def test_metadata_coverage_reports_missing_genres(sample_books):
+    model = build_model(sample_books)
+
+    coverage = model.metadata_coverage()
+
+    assert coverage["Genres/categories"]["available"] == 0
+    assert coverage["Genres/categories"]["percentage"] == 0.0
+    assert coverage["Authors"]["available"] == 4
+
+
+def test_popular_books_rejects_invalid_limit(sample_books):
+    model = build_model(sample_books)
+
+    with pytest.raises(ValueError, match="positive integer"):
+        model.popular_books(0)

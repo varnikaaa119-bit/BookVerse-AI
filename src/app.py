@@ -257,7 +257,7 @@ def show_book_card(book, score=None):
             if pd.notna(score_number):
                 score_number = max(0.0, min(1.0, score_number))
                 score_markup = (
-                    f'<p class="match-score">✨ Match Score: {score_number * 100:.1f}%</p>'
+                    f'<p class="match-score">✨ Content Match: {score_number * 100:.1f}%</p>'
                 )
         except (TypeError, ValueError):
             pass
@@ -396,12 +396,16 @@ elif page == "✨ AI Recommendations":
                 st.warning("No matching recommendations found. Try lowering the minimum rating.")
             else:
                 st.success(f"Found {len(recommendations)} books for you!")
+                st.caption(
+                    "Content Match shows TF-IDF cosine similarity. "
+                    "The final ranking also considers the book's weighted rating."
+                )
                 st.markdown(
                     '<div class="section-title">Your Recommended Books</div>',
                     unsafe_allow_html=True,
                 )
                 scores = (
-                    dict(zip(recommendations.index, recommendations["final_score"]))
+                    dict(zip(recommendations.index, recommendations["similarity"]))
                     if "final_score" in recommendations.columns
                     else None
                 )
@@ -464,9 +468,25 @@ elif page == "📊 Analytics":
             st.info("No author information is available.")
 
     st.info(
-        "Your current Goodreads CSV does not contain a genre/category column. "
-        "Genre analytics will appear after you add category data."
+        "The current catalogue has limited descriptive metadata. "
+        "Recommendations currently rely mainly on titles and authors; "
+        "genre and description signals become useful when those fields are populated."
     )
+
+    st.subheader("Catalogue Metadata Coverage")
+    coverage = model.metadata_coverage()
+    coverage_frame = pd.DataFrame(
+        [
+            {
+                "Metadata": label,
+                "Books with data": details["available"],
+                "Total books": details["total"],
+                "Coverage": f'{details["percentage"]:.1f}%',
+            }
+            for label, details in coverage.items()
+        ]
+    )
+    st.dataframe(coverage_frame, hide_index=True, use_container_width=True)
 
     st.subheader("Dataset Preview")
     preview_cols = [
