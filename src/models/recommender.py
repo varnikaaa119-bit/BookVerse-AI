@@ -101,7 +101,7 @@ class BookRecommender:
             ).dt.year
             missing_year = df["published_year"].eq("")
             df.loc[missing_year, "published_year"] = (
-                date_year.loc[missing_year].fillna("").astype(str)
+                date_year.loc[missing_year].astype("Int64").astype("string").fillna("")
             )
 
         for column in ("average_rating", "ratings_count"):
