@@ -97,7 +97,7 @@ class BookRecommender:
         # Extract a year when the source has a full publication date.
         if "publication_date" in df.columns:
             date_year = pd.to_datetime(
-                df["publication_date"], errors="coerce"
+                df["publication_date"], errors="coerce", format="mixed"
             ).dt.year
             missing_year = df["published_year"].eq("")
             df.loc[missing_year, "published_year"] = (
